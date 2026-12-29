@@ -2,6 +2,12 @@
 
 MacGauge 0.1.32 is a macOS menu bar monitor for system power, CPU and GPU usage, memory, and network speeds. It samples every two seconds. Click the readings and choose **Show Dashboard** to see details or customize the layout.
 
+## Version history
+
+**[0.1.32 · Download for Apple silicon](https://github.com/Sentinel95/MacGauge/releases/tag/v0.1.32)** — Upload and download arrows stay in place as readings change. The menu bar reserves a little more space while network monitoring is visible.
+
+[Read the full changelog](CHANGELOG.md) for published releases and earlier development builds, or [compare 0.1.31 with 0.1.32](https://github.com/Sentinel95/MacGauge/compare/v0.1.31...v0.1.32).
+
 ## Build and install
 
 This repository contains the source code and a local DMG builder. Use macOS 13 or later with Xcode and a Swift 5.9 or newer toolchain. Sensor availability varies by Mac.
