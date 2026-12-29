@@ -9,7 +9,7 @@ permissions:
 jobs:
   release:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 15
     permissions:
       contents: write
@@ -26,5 +26,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view v0.1.31 >/dev/null 2>&1; then exit 0; fi
           gh release create v0.1.31 MacGauge-0.1.31.dmg MacGauge-0.1.31.dmg.sha256 --target "$GITHUB_SHA" --title "MacGauge 0.1.31" --notes "For Apple silicon Macs running macOS 13 or later. Open the DMG and drag MacGauge into Applications. Quit any older copy first. The app starts in the menu bar. Click the readings and choose Show Dashboard. System watts use the native menu bar font. Sensor availability varies by Mac. Ad hoc signed and not notarized by Apple."
           gh release view v0.1.31 --json url,assets,isDraft
