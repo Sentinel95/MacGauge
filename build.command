@@ -14,7 +14,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>local.macgauge.monitor</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSUIElement</key><true/>
-<key>CFBundleShortVersionString</key><string>0.1.31</string><key>CFBundleVersion</key><string>32</string>
+<key>CFBundleShortVersionString</key><string>0.1.32</string><key>CFBundleVersion</key><string>33</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 </dict></plist>
 PLIST

@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 exec > >(tee "$PWD/Make-DMG.log") 2>&1
 [[ $(uname -s) == Darwin ]] || { echo "Requires macOS and Xcode."; exit 1; }
-out="$PWD/MacGauge-0.1.31.dmg"
+out="$PWD/MacGauge-0.1.32.dmg"
 [[ ! -e "$out" ]] || { echo "Move the existing DMG before retrying."; exit 1; }
 tmp=$(mktemp -d "$PWD/.mg.XXXXXXXX")
 cleanup() {

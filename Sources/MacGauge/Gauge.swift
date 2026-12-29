@@ -419,7 +419,7 @@ struct Dashboard: View {
                 if window.isVisible && !window.isMiniaturized && NSApp.isActive && !window.isKeyWindow {
                     window.makeKeyAndOrderFront(nil)
                 }
-                NSLog("MacGauge 0.1.31 dashboard visible=%d key=%d", window.isVisible ? 1 : 0, window.isKeyWindow ? 1 : 0)
+                NSLog("MacGauge 0.1.32 dashboard visible=%d key=%d", window.isVisible ? 1 : 0, window.isKeyWindow ? 1 : 0)
             }
         }
     }
@@ -623,7 +623,7 @@ struct PressureView: View {
             }
         }
         list.addItem(.separator())
-        list.addItem(withTitle:"MacGauge 0.1.31",action:nil,keyEquivalent:"")
+        list.addItem(withTitle:"MacGauge 0.1.32",action:nil,keyEquivalent:"")
         add("Quit MacGauge",7).keyEquivalent = "q"
         let selected = list.popUp(positioning:nil,at:NSPoint(x:0,y:button.isFlipped ? button.bounds.maxY : 0),in:button)
         guard !selected, let before, let firstRelease, let window = button.window else { return }

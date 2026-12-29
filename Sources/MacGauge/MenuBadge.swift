@@ -25,13 +25,18 @@ struct MenuMetric {
     }
     private var spans: [CGFloat] {
         fields.map { field in
+            // Keep the whole status item stable when the network is visible.
+            if rate != nil {
+                if field.name == "Power" { return width("888.8 W",large) }
+                return width(field.name,compact) + 1 + width("100%",compact)
+            }
             if field.name == "Power" { return width(field.value == "—" ? "— W" : field.value, large) }
             return width(field.name, compact) + 1 + width(field.value, compact)
         }
     }
     private var arrowWidth: CGFloat { max(width("↓", small), width("↑", small)) }
-    private var arrowInset: CGFloat { 0 }
-    private var numberWidth: CGFloat { width("888888", small) }
+    
+    private var numberWidth: CGFloat { width(kbps ? "88888888" : "888888", small) }
     private var unitWidth: CGFloat {
         (kbps ? ["kbps"] : ["Mbps", "Gbps", "Tbps"]).map { width($0, small) }.max() ?? 0
     }
@@ -109,8 +114,7 @@ struct MenuMetric {
         let netFont = small
         let useKbps = kbps
         let unitSlot = unitWidth
-        let inset = arrowInset
-        let numericSlot = numberWidth - inset
+        let numericSlot = numberWidth
         let netGap = Self.netGap
         let tracking = Self.tracking
         let image = NSImage(size: imageSize, flipped: false) { _ in
@@ -125,7 +129,7 @@ struct MenuMetric {
                     let watts = NSAttributedString(string:metric.value == "—" ? "— W" : metric.value,
                         attributes:[.font:mainFont,.foregroundColor:ink])
                     let y = ((imageSize.height-watts.size().height)*0.5*CGFloat(scale)).rounded()/CGFloat(scale)
-                    watts.draw(at:NSPoint(x:x,y:y))
+                    watts.draw(at:NSPoint(x:x + floor(w - watts.size().width),y:y))
                     continue
                 }
                 if let raster = tiles[index] {
@@ -133,20 +137,9 @@ struct MenuMetric {
                 }
             }
             if let rates {
-                let originalArrowX = CGFloat(geometry.networkX) + 1 + inset
+                let arrowX = CGFloat(geometry.networkX) + 1
                 let rightEdge = imageSize.width - 1
                 let unitX = rightEdge - unitSlot
-                let arrowX: CGFloat
-                if metrics.isEmpty {
-                    arrowX = originalArrowX
-                } else {
-                    let occupied = [rates.up,rates.down].map { raw in
-                        min(numericSlot,text(MenuBadge.speed(raw,useKbps).0,netFont).size().width)
-                    }.max() ?? numericSlot
-                    let firstDigit = unitX - netGap - occupied
-                    let center = mgArrowCenter(Double(originalArrowX - 3), Double(firstDigit),Double(scale))
-                    arrowX = CGFloat(center) - text("↑",netFont).size().width/2
-                }
                 func drawRate(_ direction:String, _ raw:Double?, _ y:CGFloat) {
                     let (value, unit) = MenuBadge.speed(raw, useKbps)
                     let numeric = text(value, netFont)
@@ -162,7 +155,7 @@ struct MenuMetric {
                     numeric.draw(at:.zero)
                     NSGraphicsContext.restoreGraphicsState()
                     let suffix = text(unit, netFont)
-                    suffix.draw(at:NSPoint(x:rightEdge - suffix.size().width, y:y))
+                    suffix.draw(at:NSPoint(x:unitX, y:y))
                 }
                 drawRate("↑", rates.up, 9.5)
                 drawRate("↓", rates.down, 0.5)
@@ -177,6 +170,31 @@ struct MenuMetric {
 extension MenuBadge {
     // Runs on macOS via the actual release executable before DMG creation.
     static func runSelfTests() -> Bool {
+        for kb in [false,true] {
+            for factor in [1,2] {
+                var positions = [Int]()
+                for speed in [nil,0.0,0.01,1.2,12.3,123.45,999.99,1234.0,98765.0] as [Double?] {
+                    let badge = MenuBadge(fields:[MenuMetric(name:"RAM",value:"70%",level:1)],rate:Rates(down:speed,up:speed),kbps:kb)
+                    let img = badge.makeImage(appearance:NSAppearance(named:.darkAqua)!, backingScale:CGFloat(factor))
+                    let w=Int(img.size.width)*factor, h=20*factor
+                    guard let rep=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:w,pixelsHigh:h,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bitmapFormat:[],bytesPerRow:w*4,bitsPerPixel:32), let bytes=rep.bitmapData, let ctx=NSGraphicsContext(bitmapImageRep:rep) else {return false}
+                    memset(bytes,0,w*h*4)
+                    NSGraphicsContext.saveGraphicsState()
+                    NSGraphicsContext.current=ctx
+                    ctx.cgContext.scaleBy(x:CGFloat(factor),y:CGFloat(factor))
+                    img.draw(at:.zero,from:.zero,operation:.copy,fraction:1)
+                    NSGraphicsContext.restoreGraphicsState()
+                    let start=(Int(badge.layout.networkX)+1)*factor
+                    guard let x=(start..<w).first(where:{ x in (0..<h).contains { y in bytes[(y*w+x)*4+3] > 20 } }) else {return false}
+                    positions.append(x-start)
+                }
+                guard Set(positions).count == 1, positions[0] <= factor * 2 else {
+                    print("FAIL: unstable network arrows",kb,factor,positions)
+                    return false
+                }
+                print("PASS: fixed arrows",kb ? "kbps":"Mbps",factor,positions)
+            }
+        }
         let names = ["Power", "CPU", "GPU", "RAM"]
         let percents = ["—", "0%", "9%", "10%", "99%", "100%"]
         let traffic = ["—", "0.00", "9.99", "99.99", "999.99", "1000.00", "9999.99", "10000.00", "10000000.00"]
@@ -234,11 +252,11 @@ extension MenuBadge {
                                           rate:net ? Rates(down:Double(speed), up:0) : nil, kbps:kbps)
                     let geometry = badge.layout
                     let (number, unit) = MenuBadge.speed(Double(speed),kbps)
-                    let arrowEnd = CGFloat(geometry.networkX) + 1 + badge.arrowInset + badge.arrowWidth
-                    let numberStart = badge.size.width - 1 - badge.unitWidth - Self.netGap - (badge.numberWidth - badge.arrowInset)
+                    let arrowEnd = CGFloat(geometry.networkX) + 1 + badge.arrowWidth
+                    let numberStart = badge.size.width - 1 - badge.unitWidth - Self.netGap - (badge.numberWidth)
                     guard !net || arrowEnd + Self.netGap <= numberStart,
                           geometry.networkX == Double(badge.spans.reduce(0,+)) + Double(3 * max(0,included.count - (net ? 0 : 1))),
-                          (badge.width(number, badge.small) <= badge.numberWidth || (kbps && number.count > 6)),
+                          badge.width(number, badge.small) <= badge.numberWidth,
                           badge.width(unit, badge.small) <= badge.unitWidth else {
                         print("FAIL: menu width or text bounds, mask=\(mask), \(percent), \(speed)")
                         return false
@@ -247,15 +265,20 @@ extension MenuBadge {
                 }
             }
         }
-        for reading in ["—","8.5 W","32.0 W","123.4 W"] {
-            let sample = MenuBadge(fields:[MenuMetric(name:"RAM",value:"62%",level:1),
+        var anchors = Set<Double>()
+        for reading in ["—","8.5 W","32.0 W","123.4 W","500.0 W"] {
+          for percent in percents {
+            let sample = MenuBadge(fields:[MenuMetric(name:"RAM",value:percent,level:1),
                 MenuMetric(name:"Power",value:reading,level:0)],rate:.waiting,kbps:kbps)
             let g = sample.layout
             let wattsX = Double(sample.spans[0]) + 3
             let span = Double(sample.width(reading == "—" ? "— W" : reading,sample.large))
-            guard wattsX - Double(sample.spans[0]) == 3, g.networkX - wattsX - span == 3 else { return false }
+            guard wattsX - Double(sample.spans[0]) == 3, g.networkX - wattsX - span >= 3 else { return false }
+            anchors.insert(g.networkX)
             checks += 1
+          }
         }
+        guard anchors.count == 1 else { return false }
         let render = MenuBadge(fields:[MenuMetric(name:"CPU", value:"100%", level:1),
                                        MenuMetric(name:"GPU", value:"9%", level:2),
                                        MenuMetric(name:"RAM", value:"99%", level:4), MenuMetric(name:"Power", value:"123.4 W", level:0)],

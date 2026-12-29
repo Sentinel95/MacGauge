@@ -1,0 +1,31 @@
+name: Release MacGauge 0.1.32
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-0.1.32.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify MacGauge
+        run: |
+          test "$(uname -m)" = arm64
+          bash Make-DMG.command
+          shasum -a 256 MacGauge-0.1.32.dmg > MacGauge-0.1.32.dmg.sha256
+      - name: Publish verified disk image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v0.1.32 >/dev/null 2>&1; then exit 0; fi
+          gh release create v0.1.32 MacGauge-0.1.32.dmg MacGauge-0.1.32.dmg.sha256 --target "$GITHUB_SHA" --title "MacGauge 0.1.32" --notes "For Apple silicon Macs running macOS 13 or later. Open the DMG and drag MacGauge into Applications. Quit any older copy first. The app starts in the menu bar. Click the readings and choose Show Dashboard. Fixed columns keep upload and download arrows steady as readings change. Sensor availability varies by Mac. Ad hoc signed and not notarized by Apple."
+          gh release view v0.1.32 --json url,assets,isDraft
