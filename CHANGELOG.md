@@ -4,7 +4,17 @@
 
 ## Published releases
 
-Dates use UTC. Each release page includes the Apple silicon disk image and its SHA-256 checksum. Both builds require macOS 13 or later, use an ad hoc signature and lack Apple notarization.
+Dates use UTC. Each release page includes the Apple silicon disk image and its SHA-256 checksum. These builds require macOS 13 or later, use an ad hoc signature and lack Apple notarization.
+
+### 0.1.33 — Swift monitoring and tests
+
+**29 December 2026 · Build 34** · [Release](https://github.com/Sentinel95/MacGauge/releases/tag/v0.1.33) · [Changes since 0.1.32](https://github.com/Sentinel95/MacGauge/compare/v0.1.32...v0.1.33) · [Release workflow](https://github.com/Sentinel95/MacGauge/actions/workflows/release-0.1.33.yml)
+
+- Replaced the C probes, drawing routines, and calculation helpers with Swift. Moved logic tests to XCTest.
+- Reused the temperature service client and cached network interface names while keeping two-second updates and fixed menu bar columns.
+- Retained shell launchers for local builds, tests and packaging.
+- Added recovery for unavailable temperature sensors. Interface names refresh when the interface list changes and at least once a minute during normal sampling.
+- Three short paired tests of the sampler showed lower process CPU time. The comparison included caching changes and did not measure battery life.
 
 ### 0.1.32 — Steady network columns
 
@@ -71,3 +81,4 @@ The entries below summarize surviving development notes and local packages. They
 | Source preview (build 1) | Introduced CPU and network readings, a dashboard, a two-second sampling interval and a pause setting that persisted across launches. |
 
 **Gaps in the record** — No reliable per-version notes or packages were located for 0.1.7 or 0.1.13 through 0.1.20. These numbers remain unverified.
+

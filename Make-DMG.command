@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 exec > >(tee "$PWD/Make-DMG.log") 2>&1
 [[ $(uname -s) == Darwin ]] || { echo "Requires macOS and Xcode."; exit 1; }
-out="$PWD/MacGauge-0.1.32.dmg"
+out="$PWD/MacGauge-0.1.33.dmg"
 [[ ! -e "$out" ]] || { echo "Move the existing DMG before retrying."; exit 1; }
 tmp=$(mktemp -d "$PWD/.mg.XXXXXXXX")
 cleanup() {
@@ -13,17 +13,10 @@ cleanup() {
     rm -rf "$tmp"
 }
 trap cleanup EXIT
-stage="portable checks"
+stage="Swift tests"
 trap 'echo "Build stopped during $stage (line $LINENO). No new DMG was saved." >&2' ERR
 echo "1/4 Testing sensors, pressure, clicks, fixed menu geometry and memory math"
-xcrun clang -Wall -Wextra -Werror -ISources/Probe/include Sources/Probe/Logic.c Checks/logic.c -o "$tmp/logic"
-"$tmp/logic"
-xcrun clang -Wall -Wextra -Werror -ISources/Probe/include Sources/Probe/Logic.c Checks/menu.c -o "$tmp/menu-tests"
-"$tmp/menu-tests"
-xcrun clang -Wall -Wextra -Werror -ISources/Probe/include Sources/Probe/Logic.c Checks/order.c -o "$tmp/order-tests"
-"$tmp/order-tests"
-xcrun clang -Wall -Wextra -Werror -ISources/Probe/include Sources/Probe/Ink.c Checks/alignment.c -o "$tmp/alignment"
-"$tmp/alignment"
+swift test
 stage="compilation and signing"
 echo "2/4 Building and checking the release candidate"
 mkdir "$tmp/stage"

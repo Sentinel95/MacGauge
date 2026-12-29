@@ -1,5 +1,4 @@
 import AppKit
-import Probe
 
 struct MenuMetric {
     let name: String
@@ -40,14 +39,9 @@ struct MenuMetric {
     private var unitWidth: CGFloat {
         (kbps ? ["kbps"] : ["Mbps", "Gbps", "Tbps"]).map { width($0, small) }.max() ?? 0
     }
-    var layout: MGMenuLayout {
-        var result = mgMenuLayout(Int32(fields.count), rate == nil ? 0 : 1,
-                     0,
-                     Double(arrowWidth + numberWidth + unitWidth + 2 * Self.netGap), 3, 3)
-        let delta = Double(spans.reduce(0,+)) - Double(fields.count) * result.metricWidth
-        result.width += delta
-        result.networkX += delta
-        return result
+    var layout: MenuLayout {
+        let networkWidth = arrowWidth + numberWidth + unitWidth + 2 * Self.netGap
+        return MenuLayout(spans: spans, networkWidth: rate == nil ? nil : networkWidth)
     }
     var size: NSSize { NSSize(width: CGFloat(layout.width) + 2, height: 20) }
 
@@ -80,8 +74,28 @@ struct MenuMetric {
         (metric.value as NSString).draw(at:NSPoint(x:self.width(metric.name,compact)+1,y:4),withAttributes:attr)
         NSGraphicsContext.restoreGraphicsState()
         func byte(_ n: CGFloat) -> UInt8 { UInt8(clamping:Int((n*255).rounded())) }
-        guard mgUnderline(pixels,Int32(w),Int32(h),Int32(bitmap.bytesPerRow),Int32(scale),
-                          byte(rgb.redComponent),byte(rgb.greenComponent),byte(rgb.blueComponent)) == 1 else { return nil }
+        // Use the actual text coverage so short readings keep a short underline.
+        let top = h - 3 * scale
+        let stride = bitmap.bytesPerRow
+        var first = w, last = -1
+        for y in 0..<top {
+            let row = pixels.advanced(by: y * stride)
+            for x in 0..<w where row[4 * x + 3] != 0 {
+                first = min(first, x)
+                last = max(last, x)
+            }
+        }
+        guard first <= last else { return nil }
+        let red = byte(rgb.redComponent), green = byte(rgb.greenComponent), blue = byte(rgb.blueComponent)
+        for y in top..<(h - scale) {
+            let row = pixels.advanced(by: y * stride)
+            for x in first...last {
+                row[4 * x] = red
+                row[4 * x + 1] = green
+                row[4 * x + 2] = blue
+                row[4 * x + 3] = 255
+            }
+        }
         bitmap.size = NSSize(width:width,height:20)
         return bitmap
     }

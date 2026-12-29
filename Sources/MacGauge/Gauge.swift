@@ -5,7 +5,6 @@ import ServiceManagement
 import SwiftUI
 import SystemConfiguration
 import IOKit
-import Probe
 
 struct Rates: Sendable {
     let down, up: Double?
@@ -28,9 +27,6 @@ struct Counts {
     }
 }
 
-// The single Sampler actor owns both callback buffers.
-private var counters = [String:Counts]()
-private var sensors = [(String,Double)]()
 struct Snapshot: Sendable {
     var watts = "—"
     var cpu = "—"
@@ -50,6 +46,11 @@ actor Sampler {
     var previous = [String:Counts]()
     var time = 0.0
     var generation = -1
+    private var cpu = CPUCounter()
+    private var thermal: TemperatureProbe?
+    private var retryThermalAt = 0.0
+    private var interfaceNames = [String:String]()
+    private var refreshNamesAt = 0.0
     // Driver counters are optional. Preserve real idle readings of zero.
     private func gpuUsage() -> String {
         for driver in ["AGXAccelerator", "IOAccelerator"] {
@@ -77,25 +78,26 @@ actor Sampler {
         var result = Snapshot()
         let fresh = id != generation
         generation = id
-        let load = cpuLoad()
+        let load = cpu.sample()
         if !fresh && load >= 0 { result.cpu = String(format:"%.0f%%",load) }
         let now = ProcessInfo.processInfo.systemUptime
-        counters.removeAll()
-        networkCounters { key, rx, tx in
-            if let key { counters[String(cString:key)] = Counts(received:rx,sent:tx) }
-        }
+        let counters = networkCounters()
+        let changed = counters.keys != previous.keys
         for (key,count) in counters {
             result.network[key] = fresh ? .waiting : (previous[key].flatMap { count.rates(from:$0,seconds:now-time) } ?? .waiting)
         }
         previous = counters
         time = now
-        if let interfaces = SCNetworkInterfaceCopyAll() as? [SCNetworkInterface] {
+        if (fresh || changed || now >= refreshNamesAt), let interfaces = SCNetworkInterfaceCopyAll() as? [SCNetworkInterface] {
+            interfaceNames.removeAll()
+            refreshNamesAt = now + 60
             for item in interfaces {
                 if let key = SCNetworkInterfaceGetBSDName(item), let name = SCNetworkInterfaceGetLocalizedDisplayName(item) {
-                    result.names[key as String] = name as String
+                    interfaceNames[key as String] = name as String
                 }
             }
         }
+        result.names = interfaceNames
         let info = ProcessInfo.processInfo
         result.gpu = gpuUsage()
         let m = readMemory()
@@ -108,7 +110,7 @@ actor Sampler {
         }
         result.pressure = Int(mgPressure(m.pressure))
         result.memoryRows = [("Physical Memory",amount(physical))]
-        if m.valid != 0 && physical > 0 && m.used <= physical {
+        if m.valid && physical > 0 && m.used <= physical {
             result.ram = String(format:"%.0f%%",100*m.used/physical)
             result.memoryRows += [
                 ("Memory Used · estimated",amount(m.used) + "  (" + result.ram + ")"),
@@ -149,10 +151,13 @@ actor Sampler {
             if let mv=number("Voltage") { result.system.append(("Battery voltage",String(format:"%.2f V",mv/1000))) }
         } else { result.system.append(("Battery","Unavailable")) }
         result.system.append(("System power", result.watts == "—" ? "Unavailable" : result.watts))
-        sensors.removeAll()
-        temperatures { key, temp in
-            if let key { sensors.append((String(cString:key),temp)) }
+        // Retry transient IOKit failures without creating a client on every tick.
+        if thermal == nil && (fresh || now >= retryThermalAt) {
+            thermal = TemperatureProbe()
+            retryThermalAt = now + 60
         }
+        let sensors = thermal?.readings() ?? []
+        if sensors.isEmpty && now >= retryThermalAt { thermal = nil }
         result.degrees = Dictionary(sensors, uniquingKeysWith: { max($0,$1) })
         result.temperaturesList = sensors.sorted { $0.0 < $1.0 }.map { ($0.0,String(format:"%.1f °C",$0.1)) }
         return result
@@ -224,7 +229,7 @@ actor Sampler {
         if let key = sources[name], !key.isEmpty { return data.degrees[key] }
         let kind: Int32 = name == "CPU" ? 1 : 2
         return data.degrees.compactMap { entry -> Double? in
-            let sensorKind = entry.key.withCString { mgSensor($0) }
+            let sensorKind = mgSensor(entry.key)
             return sensorKind == kind ? entry.value : nil
         }.max()
     }
@@ -419,7 +424,7 @@ struct Dashboard: View {
                 if window.isVisible && !window.isMiniaturized && NSApp.isActive && !window.isKeyWindow {
                     window.makeKeyAndOrderFront(nil)
                 }
-                NSLog("MacGauge 0.1.32 dashboard visible=%d key=%d", window.isVisible ? 1 : 0, window.isKeyWindow ? 1 : 0)
+                NSLog("MacGauge 0.1.33 dashboard visible=%d key=%d", window.isVisible ? 1 : 0, window.isKeyWindow ? 1 : 0)
             }
         }
     }
@@ -623,7 +628,7 @@ struct PressureView: View {
             }
         }
         list.addItem(.separator())
-        list.addItem(withTitle:"MacGauge 0.1.32",action:nil,keyEquivalent:"")
+        list.addItem(withTitle:"MacGauge 0.1.33",action:nil,keyEquivalent:"")
         add("Quit MacGauge",7).keyEquivalent = "q"
         let selected = list.popUp(positioning:nil,at:NSPoint(x:0,y:button.isFlipped ? button.bounds.maxY : 0),in:button)
         guard !selected, let before, let firstRelease, let window = button.window else { return }
@@ -631,7 +636,7 @@ struct PressureView: View {
         let rect = window.convertToScreen(button.convert(button.bounds, to: nil))
         let modified = !NSEvent.modifierFlags.intersection([.control, .option]).isEmpty
         let elapsed = ProcessInfo.processInfo.systemUptime - firstRelease
-        if mgSecondPress(elapsed, after &- before, rect.contains(NSEvent.mouseLocation) ? 1 : 0, modified ? 1 : 0) != 0 {
+        if mgSecondPress(elapsed, after &- before, rect.contains(NSEvent.mouseLocation), modified) {
             show()
         }
     }

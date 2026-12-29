@@ -1,12 +1,14 @@
 # MacGauge
 
-MacGauge 0.1.32 is a macOS menu bar monitor for system power, CPU and GPU usage, memory, and network speeds. It samples every two seconds. Click the readings and choose **Show Dashboard** to see details or customize the layout.
+MacGauge 0.1.33 is a macOS menu bar monitor for system power, CPU and GPU usage, memory, and network speeds. It samples every two seconds. Click the readings and choose **Show Dashboard** to see details or customize the layout.
 
 ## Version history
 
-**[0.1.32 · Download for Apple silicon](https://github.com/Sentinel95/MacGauge/releases/tag/v0.1.32)** — Upload and download arrows stay in place as readings change. The menu bar reserves a little more space while network monitoring is visible.
+**[Download MacGauge 0.1.33 for Apple silicon](https://github.com/Sentinel95/MacGauge/releases/tag/v0.1.33)**
 
-[Read the full changelog](CHANGELOG.md) for published releases and earlier development builds, or [compare 0.1.31 with 0.1.32](https://github.com/Sentinel95/MacGauge/compare/v0.1.31...v0.1.32).
+The app and unit tests now use Swift throughout. The sampler reuses its temperature client and caches network interface names. The two-second refresh interval and fixed network columns remain unchanged. Shell scripts handle building, testing and packaging only.
+
+[Read the full changelog](CHANGELOG.md) or [compare 0.1.32 with 0.1.33](https://github.com/Sentinel95/MacGauge/compare/v0.1.32...v0.1.33).
 
 ## Build and install
 
@@ -14,7 +16,7 @@ This repository contains the source code and a local DMG builder. Use macOS 13 o
 
 1. Choose **Code → Download ZIP** on GitHub and extract the archive.
 2. Open the extracted folder and double-click **Make-DMG.command**. Alternatively, run `bash Make-DMG.command` from that folder in Terminal.
-3. After the checks pass, Finder reveals **MacGauge-0.1.32.dmg**. Open it and drag MacGauge into Applications.
+3. After the checks pass, Finder reveals **MacGauge-0.1.33.dmg**. Open it and drag MacGauge into Applications.
 4. Quit any previous copy from its menu, eject the disk image and open MacGauge from Applications.
 
 The build script signs the app locally with an ad hoc signature. It does not notarize it. MacGauge starts in the menu bar with its dashboard closed and no Dock icon.
@@ -49,8 +51,9 @@ The build script signs the app locally with an ad hoc signature. It does not not
 
 ## Development and testing
 
-Run `bash Run-Tests.command` for portable checks and, on macOS, the Swift debug build and native menu rendering checks. Use `bash Test-Drag.command` to open the debug dashboard for manual reordering tests.
+Run `bash Run-Tests.command` on macOS to run the Swift unit tests and native menu rendering checks. Use `bash Test-Drag.command` to open the debug dashboard for manual reordering tests.
 
-The DMG builder also checks menu-only startup, verifies the local signature and mounts the disk image to compare the packaged executable with the build. Portable tests alone cannot verify AppKit rendering, hardware sensors, login behavior or trackpad interaction.
+The DMG builder also checks menu-only startup, verifies the local signature and mounts the disk image to compare the packaged executable with the build. Unit tests alone cannot verify AppKit rendering, hardware sensors, login behavior or trackpad interaction.
 
-Swift UI and sampling code live in [Sources/MacGauge](Sources/MacGauge). The C probes and layout functions are in [Sources/Probe](Sources/Probe). Portable tests are in [Checks](Checks).
+App sources are in [Sources/MacGauge](Sources/MacGauge). Swift unit tests are in [Tests/MacGaugeTests](Tests/MacGaugeTests).
+

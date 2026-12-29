@@ -1,5 +1,4 @@
 import SwiftUI
-import Probe
 
 enum MetricOrder {
     static let standard = ["CPU", "GPU", "RAM"]
@@ -36,10 +35,10 @@ struct OrderRows: View {
     @GestureState private var drag: (String, CGFloat)? = nil
 
     private func destination(_ index:Int, _ dy:CGFloat) -> Int {
-        Int(mgDrop(Int32(index), Double(dy)))
+        mgDrop(index, Double(dy))
     }
     private func rank(_ i:Int, _ start:Int, _ end:Int) -> Int {
-        Int(mgRank(Int32(i),Int32(start),Int32(end)))
+        mgRank(i, start, end)
     }
     private func move(_ start:Int, _ end:Int) {
         let original = order
